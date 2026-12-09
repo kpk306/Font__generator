@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+python-multipart
+reportlab
+opencv-python-headless
+numpy
+pillow
+fonttools
+potracer
+pymupdf

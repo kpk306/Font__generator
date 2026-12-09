@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Handwriting Font Generator</title>
+<style>
+  :root {
+    --bg: #f6f3ee; --card: #fffdf9; --ink: #1d1b19; --muted: #6b655d;
+    --line: #e2dcd2; --accent: #2f4cdd; --accent-ink: #fff; --warn: #8a5a00; --warn-bg: #fff3d6;
+    --err: #a3262a; --err-bg: #fde8e8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #151413; --card: #1e1c1a; --ink: #f1ede6; --muted: #a29b90; --line: #33302c;
+            --accent: #7b92ff; --accent-ink: #0e1330; --warn: #f0c36a; --warn-bg: #2d2412;
+            --err: #ff9a9d; --err-bg: #2f1718; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 48px 20px 80px; }
+  h1 { font-size: 2rem; letter-spacing: -0.02em; margin: 0 0 6px; }
+  .lede { color: var(--muted); margin: 0 0 32px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+            padding: 22px 24px; margin-bottom: 18px; }
+  .step { display: flex; gap: 14px; align-items: baseline; }
+  .num { font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+  h2 { font-size: 1.1rem; margin: 0 0 4px; }
+  p { margin: 0 0 14px; color: var(--muted); }
+  .body { flex: 1; min-width: 0; }
+  button, .btn { appearance: none; border: 0; border-radius: 10px; padding: 11px 18px; cursor: pointer;
+          font: inherit; font-weight: 600; background: var(--accent); color: var(--accent-ink);
+          text-decoration: none; display: inline-block; }
+  button:disabled { opacity: .55; cursor: progress; }
+  .btn.secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .drop { border: 1.5px dashed var(--line); border-radius: 12px; padding: 26px; text-align: center;
+          color: var(--muted); cursor: pointer; transition: border-color .15s, background .15s; }
+  .drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .drop strong { color: var(--ink); }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-top: 14px; }
+  label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 4px; }
+  input[type=text] { font: inherit; padding: 9px 12px; border-radius: 9px; border: 1px solid var(--line);
+          background: var(--bg); color: var(--ink); width: 240px; max-width: 100%; }
+  details { margin-top: 14px; color: var(--muted); font-size: .9rem; }
+  input[type=range] { width: 260px; accent-color: var(--accent); }
+  .msg { border-radius: 10px; padding: 11px 14px; margin-top: 14px; font-size: .92rem; }
+  .msg.err { background: var(--err-bg); color: var(--err); }
+  .msg.warn { background: var(--warn-bg); color: var(--warn); }
+  .result img { width: 100%; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  textarea { width: 100%; min-height: 96px; margin-top: 14px; padding: 12px; border-radius: 10px;
+             border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+             font-size: 34px; line-height: 1.3; resize: vertical; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Turn your handwriting into a font</h1>
+  <p class="lede">Print a template, write each character once, scan it, and get a ready-to-install TrueType (.ttf) file.</p>
+
+  <section class="step">
+    <span class="num">1</span>
+    <div class="body">
+      <h2>Get the template</h2>
+      <p>One A4 page with a box for every letter, digit and symbol (94 characters). Print at 100% scale and use a dark pen.</p>
+      <a class="btn" href="/api/template.pdf" download>Generate template</a>
+    </div>
+  </section>
+
+  <section class="step">
+    <span class="num">2</span>
+    <div class="body">
+      <h2>Upload your filled-in page</h2>
+      <p>A flat scan or a well-lit photo works, as PNG, JPG or PDF. All four black corner squares must be visible.</p>
+      <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a file to upload">
+        <span id="dropText"><strong>Choose a file</strong> or drop it here</span>
+        <input type="file" id="file" accept="image/png,image/jpeg,application/pdf" hidden>
+      </div>
+      <div class="row">
+        <div>
+          <label for="family">Font name</label>
+          <input type="text" id="family" value="My Handwriting" maxlength="48">
+        </div>
+        <button id="build" disabled>Create font</button>
+      </div>
+      <details>
+        <summary>Advanced</summary>
+        <label for="thr" style="margin-top:10px">Ink sensitivity: <span id="thrVal">150</span> (raise it if thin or light strokes are missing; lower it if guide lines show up)</label>
+        <input type="range" id="thr" min="80" max="210" value="150">
+      </details>
+      <div id="error" class="msg err" hidden></div>
+    </div>
+  </section>
+
+  <section class="result" id="result" hidden>
+    <h2>Your font is ready</h2>
+    <div id="missing" class="msg warn" hidden></div>
+    <p style="margin-top:14px">Type below to try it out.</p>
+    <textarea id="tryit" spellcheck="false">The quick brown fox jumps over the lazy dog 0123456789</textarea>
+    <p style="margin:14px 0 8px">All characters:</p>
+    <img id="preview" alt="Specimen of the generated font">
+    <div class="row">
+      <a class="btn" id="download" href="#" download>Download .ttf</a>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const drop = $('drop'), fileInput = $('file'), build = $('build'), errBox = $('error');
+let chosen = null;
+
+function setFile(f) {
+  chosen = f;
+  $('dropText').textContent = f ? f.name : '';
+  if (!f) $('dropText').innerHTML = '<strong>Choose a file</strong> or drop it here';
+  build.disabled = !f;
+  errBox.hidden = true;
+}
+drop.addEventListener('click', () => fileInput.click());
+drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
+fileInput.addEventListener('change', () => setFile(fileInput.files[0] || null));
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', (e) => { if (e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]); });
+$('thr').addEventListener('input', () => { $('thrVal').textContent = $('thr').value; });
+
+build.addEventListener('click', async () => {
+  if (!chosen) return;
+  build.disabled = true; build.textContent = 'Creating…'; errBox.hidden = true;
+  const fd = new FormData();
+  fd.append('file', chosen);
+  fd.append('family', $('family').value || 'My Handwriting');
+  fd.append('threshold', $('thr').value);
+  try {
+    const res = await fetch('/api/generate', { method: 'POST', body: fd });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || 'Something went wrong. Please try again.');
+    showResult(data);
+  } catch (e) {
+    errBox.textContent = e.message; errBox.hidden = false;
+  } finally {
+    build.disabled = !chosen; build.textContent = 'Create font';
+  }
+});
+
+async function showResult(d) {
+  const face = new FontFace('UserHand', `url(${d.font_url})`);
+  await face.load(); document.fonts.add(face);
+  $('tryit').style.fontFamily = "'UserHand', sans-serif";
+  $('preview').src = d.preview_url;
+  $('download').href = d.font_url;
+  const m = $('missing');
+  if (d.missing.length) {
+    m.textContent = `${d.missing.length} box${d.missing.length > 1 ? 'es were' : ' was'} empty or unreadable and skipped: ${d.missing.join(' ')}`;
+    m.hidden = false;
+  } else { m.hidden = true; }
+  $('result').hidden = false;
+  $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+</script>
+</body>
+</html>
